@@ -1,6 +1,7 @@
 
 import os
 import uuid
+import secrets
 from io import BytesIO
 
 from flask import (
@@ -23,7 +24,10 @@ from analyzer import extract_text_from_pdf, analyze_resume
 
 app = Flask(__name__)
 
-app.secret_key = "skillmatch-ai-development-key"
+# Secure secret key
+app.secret_key = (
+    os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+)
 
 UPLOAD_FOLDER = "uploads"
 ALLOWED_EXTENSIONS = {"pdf"}
@@ -56,6 +60,7 @@ def about():
 def analyze():
 
     uploaded_file = request.files.get("resume")
+
     job_description = request.form.get(
         "job_description", ""
     ).strip()
@@ -75,7 +80,7 @@ def analyze():
     if not job_description:
         return render_template(
             "index.html",
-            error="Please enter a job description."
+            error="Please enter the job description."
         )
 
     filename = secure_filename(uploaded_file.filename)
@@ -228,10 +233,18 @@ def download_report():
 
         if items:
             for item in items:
-                safe_item = str(item).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+                safe_item = (
+                    str(item)
+                    .replace("&", "&amp;")
+                    .replace("<", "&lt;")
+                    .replace(">", "&gt;")
+                )
+
                 content.append(
                     Paragraph("• " + safe_item, body_style)
                 )
+
         else:
             content.append(
                 Paragraph("No items identified.", body_style)
@@ -269,4 +282,8 @@ def file_too_large(error):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+
+    # Debug mode is OFF by default.
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
+
+    app.run(debug=debug_mode)
